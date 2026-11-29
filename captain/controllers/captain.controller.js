@@ -1,5 +1,5 @@
 const userModel = require("../models/captain.model");
-const blacklisttokenModel = require("../models/blacklisttoken.model");
+const blacklisttokenModel = require("../../user/models/blacklisttoken.model");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 
