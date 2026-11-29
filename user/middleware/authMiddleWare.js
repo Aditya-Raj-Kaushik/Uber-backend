@@ -23,6 +23,12 @@ module.exports.authUser = async (req, res, next) => {
 
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+        if (!decoded.id) {
+            return res.status(401).json({
+                message: 'Invalid token payload'
+            });
+        }
+
         const user = await userModel.findById(decoded.id);
 
         if (!user) {

@@ -1,4 +1,3 @@
-
 const mongoose = require('mongoose');
 
 const blacklisttokenSchema = new mongoose.Schema({
@@ -10,7 +9,7 @@ const blacklisttokenSchema = new mongoose.Schema({
     createdAt: {
         type: Date,
         default: Date.now,
-        expires: 0
+        expires: 3600
     }
 });
 
