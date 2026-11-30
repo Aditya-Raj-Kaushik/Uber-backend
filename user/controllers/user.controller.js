@@ -1,35 +1,100 @@
 
 const userModel = require('../models/user.model');
-const blacklisttokenModel = require('../../captain/models/blacklisttoken.model');
+const blacklistTokenModel = require('../models/blacklisttoken.model');
+
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const crypto = require('node:crypto');
+
+
+
+const SALT_ROUNDS = 12;
+const TOKEN_EXPIRY = '1h';
+const TOKEN_ISSUER = 'uber-user-service';
+const TOKEN_AUDIENCE = 'uber-user';
+
+const COOKIE_NAME = 'token';
 
 const cookieOptions = {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict',
-    maxAge: 60 * 60 * 1000
+    path: '/'
 };
 
-// Basic input validation
+
+const normalizeEmail = (email) => {
+    return email.trim().toLowerCase();
+};
+
+
+const sanitizeUser = (user) => {
+    return {
+        id: user._id,
+        name: user.name,
+        email: user.email
+    };
+};
+
+
+const generateToken = (userId) => {
+    return jwt.sign(
+        {
+            id: userId.toString(),
+            role: 'user'
+        },
+        process.env.JWT_SECRET,
+        {
+            algorithm: 'HS256',
+            expiresIn: TOKEN_EXPIRY,
+            issuer: TOKEN_ISSUER,
+            audience: TOKEN_AUDIENCE,
+            jwtid: crypto.randomUUID()
+        }
+    );
+};
+
+
+const hashToken = (token) => {
+    return crypto
+        .createHash('sha256')
+        .update(token)
+        .digest('hex');
+};
+
+
+const setAuthCookie = (res, token) => {
+    res.cookie(COOKIE_NAME, token, {
+        ...cookieOptions,
+        maxAge: 60 * 60 * 1000
+    });
+};
+
+
 const validateUser = (name, email, password) => {
-    if (!name || !email || !password) {
+
+    if (
+        typeof name !== 'string' ||
+        typeof email !== 'string' ||
+        typeof password !== 'string'
+    ) {
+        return 'Name, email and password must be strings';
+    }
+
+    if (!name.trim() || !email.trim() || !password) {
         return 'Name, email and password are required';
     }
 
-    if (typeof name !== 'string' ||
-        typeof email !== 'string' ||
-        typeof password !== 'string') {
-        return 'Invalid input types';
-    }
-
-    if (!name.trim()) {
-        return 'Name cannot be empty';
+    if (name.trim().length < 2 || name.trim().length > 100) {
+        return 'Name must contain 2 to 100 characters';
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    if (!emailRegex.test(email.trim())) {
+    if (
+        email.trim().length > 254 ||
+        !emailRegex.test(email.trim())
+    ) {
         return 'Invalid email address';
     }
 
@@ -37,100 +102,108 @@ const validateUser = (name, email, password) => {
         return 'Password must be at least 8 characters';
     }
 
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+        return 'Password exceeds the maximum supported length';
+    }
+
     return null;
 };
 
 
-// REGISTER
-module.exports.register = async (req, res) => {
-    try {
-        const { name, email, password } = req.body;
 
-        const validationError = validateUser(name, email, password);
+module.exports.register = async (req, res, next) => {
+    try {
+        const { name, email, password } = req.body || {};
+
+        const validationError = validateUser(
+            name,
+            email,
+            password
+        );
 
         if (validationError) {
             return res.status(400).json({
+                success: false,
                 message: validationError
             });
         }
 
-        const normalizedEmail = email.trim().toLowerCase();
+        const normalizedEmail = normalizeEmail(email);
 
-        const user = await userModel.findOne({
+        const existingUser = await userModel.exists({
             email: normalizedEmail
         });
 
-        if (user) {
+        if (existingUser) {
             return res.status(409).json({
+                success: false,
                 message: 'User already exists'
             });
         }
 
-        const hash = await bcrypt.hash(password, 10);
-
-        const newUser = new userModel({
-            name: name.trim(),
-            email: normalizedEmail,
-            password: hash
-        });
-
-        await newUser.save();
-
-        const token = jwt.sign(
-            { id: newUser._id },
-            process.env.JWT_SECRET,
-            { expiresIn: '1h' }
+        const hashedPassword = await bcrypt.hash(
+            password,
+            SALT_ROUNDS
         );
 
-        res.cookie('token', token, cookieOptions);
+        const newUser = await userModel.create({
+            name: name.trim(),
+            email: normalizedEmail,
+            password: hashedPassword
+        });
+
+        const token = generateToken(newUser._id);
+
+        setAuthCookie(res, token);
 
         return res.status(201).json({
+            success: true,
             message: 'User registered successfully',
-            user: {
-                id: newUser._id,
-                name: newUser.name,
-                email: newUser.email
-            }
+            user: sanitizeUser(newUser)
         });
 
     } catch (error) {
+
         if (error.code === 11000) {
             return res.status(409).json({
+                success: false,
                 message: 'User already exists'
             });
         }
 
-        console.error(error);
-
-        return res.status(500).json({
-            message: 'Internal server error'
-        });
+        next(error);
     }
 };
 
 
-// LOGIN
-module.exports.login = async (req, res) => {
+
+module.exports.login = async (req, res, next) => {
     try {
-        const { email, password } = req.body;
+        const { email, password } = req.body || {};
 
         if (
             typeof email !== 'string' ||
             typeof password !== 'string' ||
             !email.trim() ||
-            !password
+            !password ||
+            email.trim().length > 254 ||
+            Buffer.byteLength(password, 'utf8') > 72
         ) {
             return res.status(400).json({
-                message: 'Email and password are required'
+                success: false,
+                message: 'Invalid login input'
             });
         }
 
         const user = await userModel
-            .findOne({ email: email.trim().toLowerCase() })
+            .findOne({
+                email: normalizeEmail(email)
+            })
             .select('+password');
 
         if (!user) {
-            return res.status(400).json({
+            return res.status(401).json({
+                success: false,
                 message: 'Invalid email or password'
             });
         }
@@ -141,97 +214,105 @@ module.exports.login = async (req, res) => {
         );
 
         if (!isMatch) {
-            return res.status(400).json({
+            return res.status(401).json({
+                success: false,
                 message: 'Invalid email or password'
             });
         }
 
-        const token = jwt.sign(
-            { id: user._id },
-            process.env.JWT_SECRET,
-            { expiresIn: '1h' }
-        );
+        const token = generateToken(user._id);
 
-        res.cookie('token', token, cookieOptions);
+        setAuthCookie(res, token);
 
         return res.status(200).json({
+            success: true,
             message: 'Login successful',
-            user: {
-                id: user._id,
-                name: user.name,
-                email: user.email
-            }
+            user: sanitizeUser(user)
         });
 
     } catch (error) {
-        console.error(error);
-
-        return res.status(500).json({
-            message: 'Internal server error'
-        });
+        next(error);
     }
 };
 
 
-// LOGOUT
-module.exports.logout = async (req, res) => {
+
+module.exports.logout = async (req, res, next) => {
     try {
-        const token = req.cookies.token;
+        const token = req.cookies?.[COOKIE_NAME];
 
         if (token) {
-            const decoded = jwt.decode(token);
 
-            if (decoded && decoded.exp) {
-                const expiresAt = new Date(decoded.exp * 1000);
+            let decoded;
 
-                try {
-                    await blacklisttokenModel.create({
-                        token,
-                        expiresAt
-                    });
-                } catch (error) {
-                    // Ignore duplicate blacklist entries
+            try {
+                decoded = jwt.verify(
+                    token,
+                    process.env.JWT_SECRET,
+                    {
+                        algorithms: ['HS256'],
+                        issuer: TOKEN_ISSUER,
+                        audience: TOKEN_AUDIENCE
+                    }
+                );
+
+            } catch (error) {
+
+                if (
+                    error.name !== 'TokenExpiredError' &&
+                    error.name !== 'JsonWebTokenError' &&
+                    error.name !== 'NotBeforeError'
+                ) {
+                    throw error;
+                }
+            }
+
+            if (decoded?.exp) {
+
+                const tokenHash = hashToken(token);
+
+                await blacklistTokenModel.updateOne(
+                    { token: tokenHash },
+                    {
+                        $setOnInsert: {
+                            token: tokenHash,
+                            expiresAt: new Date(decoded.exp * 1000)
+                        }
+                    },
+                    { upsert: true }
+                ).catch((error) => {
                     if (error.code !== 11000) {
                         throw error;
                     }
-                }
+                });
             }
         }
 
-        res.clearCookie('token', {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict'
-        });
+        res.clearCookie(COOKIE_NAME, cookieOptions);
 
         return res.status(200).json({
+            success: true,
             message: 'User logged out successfully'
         });
 
     } catch (error) {
-        console.error(error);
-
-        return res.status(500).json({
-            message: 'Internal server error'
-        });
+        next(error);
     }
 };
 
 
-// PROFILE
-module.exports.profile = async (req, res) => {
-    try {
-        return res.status(200).json({
-            id: req.user._id,
-            name: req.user.name,
-            email: req.user.email
-        });
 
-    } catch (error) {
-        console.error(error);
+module.exports.profile = (req, res) => {
 
-        return res.status(500).json({
-            message: 'Internal server error'
+    if (!req.user) {
+        return res.status(401).json({
+            success: false,
+            message: 'Authentication required'
         });
     }
+
+    return res.status(200).json({
+        success: true,
+        user: sanitizeUser(req.user)
+    });
 };
