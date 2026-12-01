@@ -6,14 +6,11 @@ const captainModel = require('../models/captain.model');
 const blacklistTokenModel = require('../models/blacklisttoken.model');
 
 
-// ==================== CONFIGURATION ====================
-
 const TOKEN_ISSUER = 'uber-captain-service';
 const TOKEN_AUDIENCE = 'uber-captain';
 const COOKIE_NAME = 'captain_token';
 
 
-// ==================== HELPER FUNCTIONS ====================
 
 const hashToken = (token) => {
     return crypto
@@ -30,19 +27,16 @@ const unauthorized = (res, message = 'Unauthorized') => {
 };
 
 
-// ==================== CAPTAIN AUTHENTICATION ====================
 
 module.exports.captainAuth = async (req, res, next) => {
     try {
 
-        // Extract authentication token
         const token = req.cookies?.[COOKIE_NAME];
 
         if (typeof token !== 'string' || !token.length) {
             return unauthorized(res, 'Authentication required');
         }
 
-        // Verify JWT signature and claims
         const decoded = jwt.verify(
             token,
             process.env.JWT_SECRET,
@@ -53,7 +47,6 @@ module.exports.captainAuth = async (req, res, next) => {
             }
         );
 
-        // Validate token payload
         if (
             !decoded ||
             typeof decoded !== 'object' ||
@@ -67,7 +60,6 @@ module.exports.captainAuth = async (req, res, next) => {
             return unauthorized(res, 'Invalid authentication token');
         }
 
-        // Check whether the token has been revoked
         const isBlacklisted = await blacklistTokenModel.exists({
             token: hashToken(token)
         });
@@ -76,7 +68,6 @@ module.exports.captainAuth = async (req, res, next) => {
             return unauthorized(res, 'Session has been revoked');
         }
 
-        // Retrieve captain without sensitive information
         const captain = await captainModel
             .findById(decoded.id)
             .select('_id name email isAvailable')
@@ -86,10 +77,8 @@ module.exports.captainAuth = async (req, res, next) => {
             return unauthorized(res, 'Captain account not found');
         }
 
-        // Attach authenticated captain
         req.captain = captain;
 
-        // Attach authentication metadata
         req.auth = {
             captainId: decoded.id,
             role: decoded.role,

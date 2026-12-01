@@ -9,8 +9,6 @@ const crypto = require('node:crypto');
 const { subscribeToQueue } = require('../service/rabbit');
 
 
-// ==================== CONFIGURATION ====================
-
 const BCRYPT_ROUNDS = 12;
 
 const TOKEN_EXPIRY = '1h';
@@ -32,7 +30,6 @@ const cookieOptions = {
 };
 
 
-// ==================== HELPER FUNCTIONS ====================
 
 const generateToken = (captainId) => {
     return jwt.sign(
@@ -105,7 +102,6 @@ const isValidPassword = (password) => {
 };
 
 
-// ==================== REGISTER ====================
 
 module.exports.register = async (req, res, next) => {
     try {
@@ -189,7 +185,6 @@ module.exports.register = async (req, res, next) => {
 };
 
 
-// ==================== LOGIN ====================
 
 module.exports.login = async (req, res, next) => {
     try {
@@ -243,7 +238,6 @@ module.exports.login = async (req, res, next) => {
 };
 
 
-// ==================== LOGOUT ====================
 
 module.exports.logout = async (req, res, next) => {
     try {
@@ -314,7 +308,6 @@ module.exports.logout = async (req, res, next) => {
 };
 
 
-// ==================== PROFILE ====================
 
 module.exports.profile = async (req, res, next) => {
     try {
@@ -336,8 +329,6 @@ module.exports.profile = async (req, res, next) => {
     }
 };
 
-
-// ==================== AVAILABILITY ====================
 
 module.exports.toggleAvailability = async (req, res, next) => {
     try {
@@ -397,7 +388,6 @@ module.exports.toggleAvailability = async (req, res, next) => {
 };
 
 
-// ==================== LONG POLLING ====================
 
 module.exports.waitForNewRide = async (req, res, next) => {
     try {
@@ -427,7 +417,6 @@ module.exports.waitForNewRide = async (req, res, next) => {
             });
         }
 
-        // Prevent multiple polling connections per captain
         const existingRequest = pendingRequests.get(captainId);
 
         if (existingRequest) {
@@ -505,7 +494,6 @@ module.exports.waitForNewRide = async (req, res, next) => {
 };
 
 
-// ==================== RIDE EVENT HANDLER ====================
 
 const handleNewRide = async (data) => {
 
@@ -525,7 +513,6 @@ const handleNewRide = async (data) => {
         return;
     }
 
-    // Recheck availability before delivering the ride
     const availableCaptains = await captainModel.find({
         _id: {
             $in: waitingCaptains.map(([id]) => id)
@@ -561,7 +548,6 @@ const handleNewRide = async (data) => {
 };
 
 
-// ==================== RABBITMQ INITIALIZATION ====================
 
 let subscriptionPromise;
 
@@ -584,7 +570,6 @@ module.exports.initializeRideSubscriber = () => {
 };
 
 
-// ==================== POLLING SHUTDOWN ====================
 
 module.exports.closePendingRequests = () => {
 

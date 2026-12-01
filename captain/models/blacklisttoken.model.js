@@ -29,15 +29,11 @@ const blacklistTokenSchema = new mongoose.Schema(
 );
 
 
-// ==================== TTL INDEX ====================
-
 blacklistTokenSchema.index(
     { expiresAt: 1 },
     { expireAfterSeconds: 0 }
 );
 
-
-// ==================== EXPORT ====================
 
 module.exports = mongoose.model(
     'BlacklistToken',

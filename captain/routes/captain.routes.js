@@ -7,7 +7,6 @@ const authMiddleware = require('../middleware/auth.middleware');
 const router = express.Router();
 
 
-// ==================== RATE LIMITERS ====================
 
 const createRateLimiter = (limit, message) => {
     return rateLimit({
@@ -53,8 +52,6 @@ const ridePollingLimiter = createRateLimiter(
 );
 
 
-// ==================== AUTHENTICATION ROUTES ====================
-
 router.post(
     '/register',
     registerLimiter,
@@ -74,8 +71,6 @@ router.post(
 );
 
 
-// ==================== PROFILE ROUTES ====================
-
 router.get(
     '/profile',
     profileLimiter,
@@ -83,8 +78,6 @@ router.get(
     captainController.profile
 );
 
-
-// ==================== AVAILABILITY ROUTES ====================
 
 router.patch(
     '/toggle-availability',
@@ -94,7 +87,6 @@ router.patch(
 );
 
 
-// ==================== RIDE ROUTES ====================
 
 router.get(
     '/new-ride',
@@ -103,7 +95,5 @@ router.get(
     captainController.waitForNewRide
 );
 
-
-// ==================== EXPORT ====================
 
 module.exports = router;

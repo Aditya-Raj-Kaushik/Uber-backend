@@ -61,6 +61,4 @@ const captainSchema = new mongoose.Schema(
 );
 
 
-// ==================== EXPORT ====================
-
 module.exports = mongoose.model('Captain', captainSchema);

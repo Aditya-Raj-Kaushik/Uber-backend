@@ -15,8 +15,6 @@ let captainController;
 let isShuttingDown = false;
 
 
-// ==================== ENVIRONMENT VALIDATION ====================
-
 function validateEnvironment() {
 
     const requiredVariables = [
@@ -41,8 +39,6 @@ function validateEnvironment() {
 }
 
 
-// ==================== SERVER INITIALIZATION ====================
-
 async function startServer() {
     try {
 
@@ -56,24 +52,20 @@ async function startServer() {
 
         app.locals.rabbitReady = false;
 
-        // Connect to MongoDB
         await database();
 
         if (isShuttingDown) return;
 
-        // Connect to RabbitMQ
         await rabbitMq.connect();
 
         if (isShuttingDown) return;
 
-        // Initialize RabbitMQ consumer
         await captainController.initializeRideSubscriber();
 
         if (isShuttingDown) return;
 
         app.locals.rabbitReady = true;
 
-        // Create HTTP server
         server = http.createServer(app);
 
         server.requestTimeout = 30000;
@@ -107,7 +99,6 @@ async function startServer() {
 }
 
 
-// ==================== GRACEFUL SHUTDOWN ====================
 
 async function shutdown(signal, exitCode = 0) {
 
@@ -137,7 +128,6 @@ async function shutdown(signal, exitCode = 0) {
 
     try {
 
-        // Stop accepting new HTTP connections
         const serverClosed = server?.listening
             ? new Promise((resolve, reject) => {
                 server.close((error) => {
@@ -152,13 +142,10 @@ async function shutdown(signal, exitCode = 0) {
             })
             : Promise.resolve();
 
-        // Release pending long-polling connections
         captainController?.closePendingRequests();
 
-        // Wait for active HTTP requests to complete
         await serverClosed;
 
-        // Disconnect RabbitMQ
         await rabbitMq.disconnect();
 
         // Disconnect MongoDB
@@ -186,8 +173,6 @@ async function shutdown(signal, exitCode = 0) {
 }
 
 
-// ==================== PROCESS SIGNALS ====================
-
 process.on('SIGTERM', () => {
     void shutdown('SIGTERM');
 });
@@ -196,8 +181,6 @@ process.on('SIGINT', () => {
     void shutdown('SIGINT');
 });
 
-
-// ==================== UNEXPECTED ERRORS ====================
 
 process.on('uncaughtException', (error) => {
 
@@ -222,6 +205,5 @@ process.on('unhandledRejection', (reason) => {
 });
 
 
-// ==================== START SERVER ====================
 
 void startServer();

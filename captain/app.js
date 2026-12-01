@@ -12,14 +12,10 @@ const database = require('./db/db');
 const app = express();
 
 
-// ==================== SECURITY ====================
-
 app.disable('x-powered-by');
 
 app.use(helmet());
 
-
-// ==================== LOGGING ====================
 
 app.use(
     morgan(
@@ -29,8 +25,6 @@ app.use(
     )
 );
 
-
-// ==================== HEALTH CHECK ====================
 
 app.get('/health', (req, res) => {
     return res.status(200).json({
@@ -42,7 +36,6 @@ app.get('/health', (req, res) => {
 });
 
 
-// ==================== READINESS CHECK ====================
 
 app.get('/ready', (req, res) => {
 
@@ -58,7 +51,6 @@ app.get('/ready', (req, res) => {
 });
 
 
-// ==================== GLOBAL RATE LIMITER ====================
 
 const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -74,8 +66,6 @@ const apiLimiter = rateLimit({
 app.use(apiLimiter);
 
 
-// ==================== BODY PARSING ====================
-
 app.use(express.json({
     limit: '16kb'
 }));
@@ -89,12 +79,10 @@ app.use(express.urlencoded({
 app.use(cookieParser());
 
 
-// ==================== ROUTES ====================
 
 app.use('/', captainRoutes);
 
 
-// ==================== 404 HANDLER ====================
 
 app.use((req, res) => {
     return res.status(404).json({
@@ -103,8 +91,6 @@ app.use((req, res) => {
     });
 });
 
-
-// ==================== GLOBAL ERROR HANDLER ====================
 
 app.use((error, req, res, next) => {
 
@@ -163,7 +149,5 @@ app.use((error, req, res, next) => {
     });
 });
 
-
-// ==================== EXPORT ====================
 
 module.exports = app;

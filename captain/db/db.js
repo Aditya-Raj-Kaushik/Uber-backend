@@ -12,8 +12,6 @@ const connectionOptions = {
 };
 
 
-// ==================== CONNECTION EVENTS ====================
-
 mongoose.connection.on('connected', () => {
     console.info('[Captain Service] MongoDB connected');
 });
@@ -34,8 +32,6 @@ mongoose.connection.on('error', (error) => {
 });
 
 
-// ==================== CONNECT ====================
-
 async function connect() {
 
     if (!process.env.MONGO_URI) {
@@ -55,21 +51,18 @@ async function connect() {
 }
 
 
-// ==================== DISCONNECT ====================
 
 async function disconnect() {
     await mongoose.disconnect();
 }
 
 
-// ==================== CONNECTION STATUS ====================
 
 function isConnected() {
     return mongoose.connection.readyState === 1;
 }
 
 
-// ==================== EXPORTS ====================
 
 module.exports = connect;
 module.exports.disconnect = disconnect;
